@@ -73,9 +73,9 @@ INTERVAL_EDGES = [3.0, 6.0, 10.0]
 ALPHA_LO, ALPHA_HI = 0.10, 0.90
 # the 'baseline' model: genome size and GC, no osmo genes
 BASELINE_FEATURES = ['total_proteins', 'gc']
-# the first osmotool that reads schema 2 (family_groups): barbarahelena/osmotool
-# branch nacl-family-groups. Set to the version it is released as.
-MIN_OSMOTOOL_GROUPS = '0.13.0'
+# the first osmotool that reads schema 2 (family_groups): 0.12.6
+# (barbarahelena/osmotool#26)
+MIN_OSMOTOOL_GROUPS = '0.12.6'
 
 
 def nacl_bin(v):
