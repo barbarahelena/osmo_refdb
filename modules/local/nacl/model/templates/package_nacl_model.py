@@ -39,7 +39,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 EXPLAIN_FILES = ['shap_importance.tsv', 'group_importance.tsv', 'importance_stability.tsv',
-                 'interactions.tsv', 'ridge_coefficients.tsv', 'examples.tsv',
+                 'interactions.tsv', 'examples.tsv',
                  'importance_bar.png', 'importance_groups.png', 'beeswarm.png',
                  'dependence_top12.png', 'interactions_top12.png', 'waterfall_examples.png']
 BUILD_FILES = ['cv_results.tsv', 'cv_by_bin.tsv', 'salt_in_predictions.tsv']

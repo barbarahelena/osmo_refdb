@@ -15,7 +15,7 @@ cutoffs. The current model was trained on **v11** and must be used with
 | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `features.py`              | Builds the features from `<prefix>.gene_counts.tsv` / `.systems.tsv`. Stdlib only; osmotool's reference.                                                              |
 | `train.py`                 | Training table, hyperparameter search, nested CV, ablations, final model, intervals, salt-in detector, `feature_schema.json`.                                           |
-| `explain.py`               | SHAP importance, stability, interactions, ridge reference, plots, and the README shipped with the model.                                                                  |
+| `explain.py`               | SHAP importance, stability, interactions, plots, and the README shipped with the model.                                                                                   |
 | `predict.py`               | Reference inference on annotate output (osmotool's test oracle).                                                                                                          |
 | `../package_nacl_model.py` | Copies the build into `<release>/nacl_model/` with checksums and `self_check.json`: the model's raw output for 5 training genomes, which osmotool recomputes on load. |
 
@@ -77,7 +77,7 @@ None of these changed the results meaningfully.
 
 **Algorithm.** XGBoost regression trees; the hyperparameters come from a random search scored by
 genus-blocked CV. XGBoost fits about as well as sklearn's HistGradientBoosting (the existing CV in
-`analyze_extended.py`), and clearly better than ridge. It was chosen for two practical reasons:
+`analyze_extended.py`). It was chosen for two practical reasons:
 
 - it computes exact TreeSHAP itself (`pred_contribs`), so osmotool needs no `shap` package;
 - it stores the model as portable JSON instead of a pickle.
@@ -107,7 +107,6 @@ reporting units reached genus-blocked Spearman 0.674 and family-blocked 0.654.
 | MAE (% NaCl)                                                                 | 2.55                     | 2.68           |
 | R²                                                                          | 0.48                     | 0.41           |
 | HGB baseline (Spearman)                                                      | 0.662                    | 0.632          |
-| ridge baseline (Spearman)                                                    | 0.624                    | 0.606          |
 | baseline model, total_proteins + gc only, own nested search (Spearman / R²) | 0.209 / 0.05             | 0.114 / −0.03 |
 | 80% interval coverage                                                        | 80.0% (calibrated on it) | 78.6%          |
 

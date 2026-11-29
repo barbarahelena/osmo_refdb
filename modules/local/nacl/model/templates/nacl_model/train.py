@@ -20,9 +20,8 @@ Steps, all written to --out:
                         honest estimate for genomes from genera (families)
                         the model has never seen; oof_predictions.tsv.
   4. Ablations and      feature groups, target transform, genus weights,
-     sensitivities      censored labels, plus ridge and the
-                        HistGradientBoosting baseline of
-                        analyze_extended.py. Fixed hyperparameters from
+     sensitivities      censored labels, plus the HistGradientBoosting
+                        baseline of analyze_extended.py. Fixed hyperparameters from
                         step 2 (so these are comparisons, not honest
                         estimates); cv_results.tsv.
   5. Final model        fitted on all of Set A; nacl_max.xgb.json.
@@ -58,7 +57,7 @@ import sklearn
 import xgboost as xgb
 from scipy import stats
 from sklearn.ensemble import HistGradientBoostingRegressor
-from sklearn.linear_model import LogisticRegression, RidgeCV
+from sklearn.linear_model import LogisticRegression
 from sklearn.model_selection import GroupKFold
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
@@ -404,17 +403,13 @@ def main():
         rows.append({'experiment': 'eval uncensored only', 'model': 'xgb', 'block': block,
                      'features': 'selected', 'n_features': len(names),
                      **metrics(y[~cens], oof_df[f'oof_{block}'].to_numpy()[~cens])})
-        # baselines: ridge on log1p, HGB as in analyze_extended.py
+        # baseline: HGB as in analyze_extended.py
         Xl = np.log1p(np.clip(X, 0, None))
-        oof_r, oof_h = np.full(len(y), np.nan), np.full(len(y), np.nan)
+        oof_h = np.full(len(y), np.nan)
         for tr, te in folds(groups, 5, args.seed):
-            r = make_pipeline(StandardScaler(), RidgeCV(alphas=np.logspace(-2, 4, 25))).fit(Xl[tr], y[tr])
-            oof_r[te] = np.clip(r.predict(Xl[te]), 0, None)
             h = HistGradientBoostingRegressor(max_iter=300, learning_rate=0.05,
                                               random_state=args.seed).fit(Xl[tr], y[tr])
             oof_h[te] = np.clip(h.predict(Xl[te]), 0, None)
-        rows.append({'experiment': 'baseline', 'model': 'ridge(log1p)', 'block': block,
-                     'features': 'selected', 'n_features': len(names), **metrics(y, oof_r)})
         rows.append({'experiment': 'baseline', 'model': 'hgb(log1p, default)', 'block': block,
                      'features': 'selected', 'n_features': len(names), **metrics(y, oof_h)})
         rows.append({'experiment': 'baseline', 'model': 'predict global mean', 'block': block,

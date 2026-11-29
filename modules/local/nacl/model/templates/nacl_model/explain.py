@@ -5,14 +5,14 @@ Reads the output of train.py (--build) and writes to <build>/explain/:
 
   shap_importance.tsv      per feature: mean |SHAP| (% NaCl), direction
                            (Spearman of feature value vs SHAP), prevalence,
-                           XGBoost gain / cover / weight importance
-  group_importance.tsv     same, with SHAP summed over functional groups
+                           XGBoost gain / cover / weight importance, and the
+                           BacDive validation's correlations for the feature
+                           (rho, rho_given_baselines, within_genus_r of
+                           phenotype_validation/family_ranking.tsv)
+  group_importance.tsv    same, with SHAP summed over functional groups
   importance_stability.tsv mean |SHAP| per genus-blocked CV fold (refit with
                            the final hyperparameters), rank per fold
   interactions.tsv         top feature pairs by mean |SHAP interaction|
-  ridge_coefficients.tsv   standardised ridge on log1p features (a linear
-                           reference), next to the within-genus correlations
-                           of phenotype_validation/family_ranking.tsv
   examples.tsv             per-strain SHAP breakdown for the example strains
   *.png                    bar, beeswarm, dependence, group, interaction and
                            waterfall plots
@@ -41,9 +41,7 @@ import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 import xgboost as xgb  # noqa: E402
 from scipy import stats  # noqa: E402
-from sklearn.linear_model import RidgeCV  # noqa: E402
 from sklearn.model_selection import GroupKFold  # noqa: E402
-from sklearn.preprocessing import StandardScaler  # noqa: E402
 
 GROUPS = {
     'genome size / composition': ['total_proteins', 'gc', 'n_contigs', 'genome_mb'],
@@ -126,6 +124,12 @@ def main():
                      **{k: imp[k].get(n, 0.0) for k in imp}})
     ti = pd.DataFrame(rows).sort_values('mean_abs_shap', ascending=False).reset_index(drop=True)
     ti['rank'] = np.arange(1, len(ti) + 1)
+    # the BacDive validation's correlations per family (none for the genome features or groups)
+    fr_path = args.family_ranking or os.path.join(args.pv_dir or '', 'family_ranking.tsv')
+    if os.path.exists(fr_path):
+        fr = pd.read_csv(fr_path, sep='\t').rename(columns={'family': 'feature'})
+        ti = ti.merge(fr[['feature', 'rho', 'rho_given_baselines', 'within_genus_r']],
+                      on='feature', how='left')
     ti.to_csv(os.path.join(out, 'shap_importance.tsv'), sep='\t', index=False, float_format='%.4f')
 
     groups = sorted({group_of(n) for n in names})
@@ -175,22 +179,6 @@ def main():
     it.to_csv(os.path.join(out, 'interactions.tsv'), sep='\t', index=False, float_format='%.4f')
     main_eff = np.abs(np.diagonal(inter[:, :-1, :-1], axis1=1, axis2=2)).mean(0).sum()
     inter_share = 1 - main_eff / (main_eff + 2 * mi[np.triu_indices_from(mi, 1)].sum())
-
-    print('[explain] ridge reference', flush=True)
-    # ridge reference ---------------------------------------------------------------
-    Xl = np.log1p(np.clip(X, 0, None))
-    sc = StandardScaler().fit(Xl)
-    r = RidgeCV(alphas=np.logspace(-2, 4, 25)).fit(sc.transform(Xl), y)
-    rr = pd.DataFrame({'feature': names, 'ridge_coef_pct_per_sd': r.coef_})
-    fr_path = args.family_ranking or os.path.join(args.pv_dir or '', 'family_ranking.tsv')
-    if os.path.exists(fr_path):
-        fr = pd.read_csv(fr_path, sep='\t').rename(columns={'family': 'feature'})
-        rr = rr.merge(fr[['feature', 'rho', 'rho_given_baselines', 'within_genus_r']], on='feature', how='left')
-    rr = rr.merge(ti[['feature', 'mean_abs_shap', 'direction_rho', 'rank']], on='feature')
-    rr.sort_values('rank').to_csv(os.path.join(out, 'ridge_coefficients.tsv'), sep='\t',
-                                  index=False, float_format='%.4f')
-    agree = rr.dropna(subset=['direction_rho'])
-    sign_agree = (np.sign(agree['ridge_coef_pct_per_sd']) == np.sign(agree['direction_rho'])).mean()
 
     print('[explain] examples', flush=True)
     # examples -----------------------------------------------------------------------
@@ -452,9 +440,8 @@ Interactions:
 |---|---|
 {it_lines}
 
-The linear reference (standardised ridge on log1p features) gives the same sign as the SHAP
-direction for {sign_agree:.0%} of features. Its coefficients are in `explain/ridge_coefficients.tsv`,
-next to the within-genus correlations from the BacDive validation (`family_ranking.tsv`).
+`explain/shap_importance.tsv` lists each family's correlations from the BacDive validation
+(`family_ranking.tsv`: overall, given genome size and GC, and within genus) next to its SHAP values.
 
 Plots:
 - `explain/importance_bar.png`, `explain/importance_groups.png` and `explain/beeswarm.png`: global importance.
@@ -517,7 +504,7 @@ trained on them.
           .to_string(index=False, float_format='%.3f'))
     print(gi.to_string(index=False, float_format='%.3f'))
     print(f'fold-rank rho {fold_rank_rho.min():.2f}-{fold_rank_rho.max():.2f}; top10 core {sorted(top10_core)}')
-    print(f'interaction share {inter_share:.2f}; ridge/SHAP sign agreement {sign_agree:.2f}')
+    print(f'interaction share {inter_share:.2f}')
     print(ex.to_string(index=False))
     print(f'wrote {out}/')
 
